@@ -148,6 +148,10 @@ th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--bd)}
 .bpc.sel{outline:3px solid #fff700}.bpc .bi{font-size:20px}
 .bpc:hover .tip,.bpc:focus .tip{opacity:1}.bpx{padding:3px 8px}
 .bn{font-size:11px;font-weight:700;color:#2f9e5b}
+#rain{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:90}
+.coin{position:absolute;top:0;animation:fall 2.5s linear backwards;will-change:transform}
+@keyframes fall{0%{transform:translate(0,-8vh) rotate(0)}100%{transform:translate(var(--dx),108vh) rotate(var(--r))}}
+.cp.gold{color:#3b2a00;box-shadow:0 0 10px rgba(255,200,0,.75)}
 </style></head><body>
 <h1>Rouge Roulette</h1>
 <div class="panel top">
@@ -174,6 +178,7 @@ th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--bd)}
   </div>
  </div>
 </div>
+<div id="rain"></div>
 <div id="ov" class="ov" hidden></div>
 <script>
 const EU='0 32 15 19 4 21 2 25 17 34 6 27 13 36 11 30 8 23 10 5 24 16 33 1 20 14 31 9 22 18 29 7 28 12 35 3 26'.split(' ');
@@ -251,7 +256,7 @@ const CH=[
  {id:'penny',ic:'🪙',tg:'Bonus per winning bet',name:'Lucky Penny',d:'Every winning bet earns you a cash bonus, starting at $10. Each time you use a blueprint, the bonus grows by $10.'},
  {id:'cham',ic:'🍀',tg:'Recolor 0 and 00',name:'Chameleon Clover',d:'0 and 00 are no longer green. Make each one red or black (your choice, changeable between spins).'}];
 let spinsLeft=5,round=0,extra=0,owned=new Set(),stock=[],over=false,ballSold=false,costs={};
-const shuf=a=>[...a].sort(()=>Math.random()-.5),dueNow=()=>Math.round(100*Math.pow(1.75,round));
+const shuf=a=>[...a].sort(()=>Math.random()-.5),SCHED=[100,175,325,650,3000,10000,100000],dueNow=()=>round<SCHED.length?SCHED[round]:Math.round(100000*Math.pow(2.5,round-SCHED.length+1));
 const idle=()=>Array.from({length:1+extra},(_,i)=>-Math.PI/2+i*.45);
 function draw(W0,bs,br,gl){
  const c=cx,C=190,p=P(),st=2*Math.PI/p.length;c.setTransform(2,0,0,2,0,0);c.clearRect(0,0,380,380);
@@ -265,7 +270,13 @@ function draw(W0,bs,br,gl){
   if(g>0){const rg=c.createRadialGradient(x,y,2,x,y,26);rg.addColorStop(0,`rgba(255,247,160,${.9*g})`);rg.addColorStop(1,'rgba(255,247,160,0)');c.beginPath();c.arc(x,y,26,0,7);c.fillStyle=rg;c.fill()}
   c.beginPath();c.arc(x,y,6+2*g,0,7);c.fillStyle=BC[i%4];c.fill();c.strokeStyle='#777';c.lineWidth=1;c.stroke()})}
 const redraw=()=>draw(wa,idle(),172);
-function hud(){renderBp();
+const CHIPS=[[1,'#6b6b6b',0],[5,'#c0262d',0],[25,'#138a4a',0],[100,'#1f1f1f',0],[500,'#1d4ed8',2000],[1000,'#e0a800',5000]];
+function chipsUI(){
+ const av=CHIPS.filter(c=>bank>c[2]);if(!av.some(c=>c[0]===chip))chip=100;
+ const box=$('#chips');box.innerHTML='';
+ av.forEach(([v,c])=>{const b=document.createElement('button');b.className='cp'+(v===chip?' sel':'')+(v===1000?' gold':'');b.style.background=c;b.textContent='$'+v;
+  b.onclick=()=>{chip=v;chipsUI()};box.appendChild(b)})}
+function hud(){renderBp();chipsUI();
  $('#bank').textContent=money(bank-onT());$('#on').textContent=money(onT());$('#left').textContent=spinsLeft;
  $('#due').textContent=money(dueNow());$('#balls').textContent=extra;$('#xb').hidden=extra<1;
  const ch=$('#chl');$('#slots').textContent='('+owned.size+'/5)';
@@ -277,9 +288,10 @@ function ui(){const x=busy||over||modal||!!selMode;$('#spin').disabled=x;$('#sho
 function modalShow(h,c){modal=true;$('#ov').className='ov '+(c||'');$('#chl').classList.toggle('up',c==='shop');$('#ov').innerHTML='<div class="mb">'+h+'</div>';$('#ov').hidden=false;ui()}
 function modalHide(){modal=false;shopOpen=false;$('#ov').hidden=true;$('#chl').classList.remove('up');hud();ui()}
 function gain(id){owned.add(id);if(id==='cham'){zc['0']='r';zc['00']='r';build()}render()}
-function roll(){ballSold=false;const r=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const sig=v=>{const m=Math.pow(10,Math.max(0,Math.floor(Math.log10(v))-1));return Math.round(v/m)*m};
+function roll(){ballSold=false;const f=dueNow()/100,r=(a,b)=>sig((a+Math.floor(Math.random()*(b-a+1)))*f);
  stock=shuf(CH.filter(c=>!owned.has(c.id))).slice(0,2).map(c=>({type:'charm',c,price:r(25,60)}));
- if(extra<3)stock.push({type:'ball',price:r(35,70)+20*extra});stock.push({type:'bp',price:r(30,60)})}
+ if(extra<3)stock.push({type:'ball',price:sig(100*f*(1+.5*extra))});stock.push({type:'bp',price:r(30,60)})}
 function intro(){
  modalShow('<h2>Rouge Roulette</h2><p>You borrowed money from your mom to gamble. You’re on your last $100. She’s coming to collect her interest in 5 spins. Make them count.</p><button class="big" id="go">Choose your Good Luck Charm</button>');
  $('#go').onclick=pick}
@@ -376,6 +388,7 @@ function resolve(ix,fin,Wend){
  const nm=x=>x+' ('+({r:'red',b:'black',g:'green'})[col(x)]+')';
  $('#res').textContent=(rs.length>1?'Balls: '+rs.join(', ')+' → paying ball: '+nm(r):'Ball landed on '+nm(r))+(twin?' · Twin Peaks ×1.5!':'');
  if(net<=0){const fl=$('.felt');fl.classList.remove('shake');void fl.offsetWidth;fl.classList.add('shake');setTimeout(()=>fl.classList.remove('shake'),1000)}
+ if(net>0)rain(net);
  const pen=owned.has('penny')?Object.values(bets).filter(b=>wins(b,r)).length*cbonus:0;
  const bg=net>0&&owned.has('luck')&&Math.random()<.25?BP[giveBp()].name:null;
  const inf=owned.has('inf')&&!dead.has('00')?[...new Set(ix.filter((_,k)=>h[k]&&p[ix[k]]!=='00'))]:[],il=inf.map(i=>p[i]);
@@ -383,6 +396,14 @@ function resolve(ix,fin,Wend){
  hist.unshift(r);hist=hist.slice(0,14);
  $('#hist').innerHTML=hist.map(x=>`<span class="h" style="background:${CC[col(x)]}">${x}</span>`).join('');
  setTimeout(()=>{bank=Math.max(0,bank+net);bets={};stack=[];spinsLeft--;busy=false;inf.forEach(i=>wheel[i]='00');if(inf.length)draw(Wend,fin,150);ui();render();if(net>0)popGain(net);after()},2400)}
+function rain(amt){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const n=Math.min(400,Math.max(1,Math.round(1.5*Math.pow(amt/10,.8)))),span=Math.min(2400,1000+n*10),box=$('#rain'),E=['💰','🪙','💵','💸','🪙'];
+ for(let i=0;i<n;i++){const d=document.createElement('span');d.className='coin';d.textContent=E[Math.floor(Math.random()*E.length)];
+  d.style.left=(1+Math.random()*95)+'vw';d.style.fontSize=(20+Math.random()*16)+'px';
+  d.style.animationDelay=Math.random()*span+'ms';d.style.animationDuration=(1800+Math.random()*1400)+'ms';
+  d.style.setProperty('--dx',(Math.random()*120-60)+'px');d.style.setProperty('--r',(Math.random()*720-360)+'deg');
+  d.onanimationend=()=>d.remove();box.appendChild(d)}}
 function popGain(v){const g=$('#gain');g.textContent='+'+money(v);g.classList.remove('go');void g.offsetWidth;g.classList.add('go')}
 function after(){
  if(bank<=0)return gameOver('You’re out of money. Mom shows up anyway, and she’s not leaving empty-handed.');
@@ -391,8 +412,13 @@ function mom(){const due=dueNow();
  if(bank<due)return gameOver(`Mom arrives for her interest: ${money(due)}. You only have ${money(bank)}. She takes it all and leaves you with a lecture.`);
  modalShow(`<h2>Mom’s here 👩</h2><p>“Time to pay up, sweetie.” Interest due: <b>${money(due)}</b>. You have ${money(bank)}.</p><button class="big" id="payb">Pay ${money(due)}</button>`);
  $('#payb').onclick=()=>{bank-=due;round++;spinsLeft=5;roll();const bn=owned.has('draft')?BP[giveBp()].name:null;modalHide();
+  if(round===SCHED.length)return win();
   if(bank<=0)return gameOver('You paid Mom, but you’re completely broke.');
   msg(`Mom took ${money(due)}. Next interest: ${money(dueNow())} in 5 spins. The shop has new stock.${bn?' Drafting Table gave you a '+bn+' blueprint.':''}`);render()}}
+function win(){render();
+ modalShow(`<h2>🎉 You paid off your debt!</h2><p>Congratulations! Mom is finally off your back.</p><p>Cash: <b>${money(bank)}</b></p><div class="acts"><button class="big" id="endl">Continue in endless mode</button><button id="newr">Start a new run</button></div>`);
+ $('#endl').onclick=()=>{modalHide();if(bank<=0)return gameOver('You’re out of cash, so your endless run ends here.');msg(`Endless mode! Mom still wants ${money(dueNow())} in 5 spins.`);render()};
+ $('#newr').onclick=reset}
 function gameOver(t){over=true;modalShow(`<h2>Game over</h2><p>${t}</p><p>Interest payments survived: <b>${round}</b></p><button class="big" id="again">Play again</button>`);$('#again').onclick=reset}
 function reset(){Object.keys(paint).forEach(k=>delete paint[k]);cbonus=10;wheel=[...US];costs={};faces={};dead=new Set();bps=[];selMode=null;shopNote='';bank=100;round=0;spinsLeft=5;extra=0;owned=new Set();zc['0']=zc['00']='g';bets={};stack=[];last=null;hist=[];over=false;busy=false;
  $('#hist').innerHTML='';$('#res').textContent='Place your bets';msg('');build();render();redraw();intro()}
@@ -402,8 +428,5 @@ $('#undo').onclick=()=>{if(busy||modal)return;const a=stack.pop();if(a&&bets[a[0
 $('#clear').onclick=()=>{if(busy||modal)return;bets={};stack=[];render()};
 $('#rebet').onclick=()=>{if(busy||modal||!last)return;const keep=last;bets={};stack=[];let tot=0;
  for(const k in keep){if(!spots[k])continue;tot+=keep[k].amt;if(tot>bank){msg('Not enough cash to rebet everything.');break}bets[k]={...keep[k],nums:spots[k].nums,name:spots[k].name};stack.push([k,keep[k].amt])}render()};
-[[1,'#6b6b6b'],[5,'#c0262d'],[25,'#138a4a'],[100,'#1f1f1f']].forEach(([v,c])=>{
- const b=document.createElement('button');b.className='cp'+(v===chip?' sel':'');b.style.background=c;b.textContent='$'+v;
- b.onclick=()=>{chip=v;document.querySelectorAll('.cp').forEach(x=>x.classList.remove('sel'));b.classList.add('sel')};$('#chips').appendChild(b)});
 reset();
 </script></body></html>
