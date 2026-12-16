@@ -50,5 +50,12 @@ const GAMES = [
     url: 'games/rouge-roulette/',
     ready: true,
     color: '#c98a1a'
+  },
+  {
+    title: 'Hindsight',
+    blurb: 'See what would happen if you had invested at the right time.',
+    url: 'games/hindsight/',
+    ready: true,
+    color: '#c98a1a'
   }
 ];
