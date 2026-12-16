@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hindsight</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#e9eef6;--card:#fff;--ink:#17213d;--soft:#53607d;--line:#c5cee0;--accent:#3f3bd1;--on:#fff;--up:#0b7a53;--down:#b4233c}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#10162b;--card:#1a2240;--ink:#eef1fb;--soft:#a9b4d4;--line:#38436b;--accent:#9d9aff;--on:#10162b;--up:#55d6a4;--down:#ff8b9c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Figtree,system-ui,sans-serif;padding:32px 16px}
+main{max-width:560px;margin:auto}
+h1{font:600 clamp(3rem,13vw,5rem)/1 Fraunces,Georgia,serif;margin:0 0 8px}
+p{color:var(--soft);margin:0 0 20px}
+.panel{background:var(--card);border-radius:14px;padding:20px;display:grid;gap:14px}
+label{display:grid;gap:4px;font-weight:600}
+select,input,button{font:inherit;width:100%;padding:12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+button{background:var(--accent);color:var(--on);border:0;font-weight:600;cursor:pointer}
+:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#out{margin-top:24px;font:600 1.6rem/1.35 Fraunces,Georgia,serif;overflow-wrap:anywhere}
+#out strong{display:block;font-size:2.2em;line-height:1.15}
+#out small{display:block;margin-top:8px;font:400 1rem Figtree,system-ui,sans-serif;color:var(--soft)}
+.up strong{color:var(--up)}.down strong{color:var(--down)}
+footer{margin-top:32px;font-size:.85rem;color:var(--soft)}
+</style>
+</head>
+<body>
+<main>
+<h1>Hindsight</h1>
+<p>Go back in time, buy a stock or an index, and see what it turned into.</p>
+<div class="panel">
+<label>Company or index <select id="co"><option value="">Choose one</option></select></label>
+<label>Starting year <select id="from" disabled></select></label>
+<label>Amount invested (US dollars) <input id="amt" type="number" min="1" step="any" value="1000" disabled></label>
+<label>Ending year <select id="to" disabled></select></label>
+<button id="go" disabled>Show me what it’s worth</button>
+</div>
+<div id="out" aria-live="polite"></div>
+<footer>Yearly total returns (dividends reinvested, splits included) from <a href="https://chartrow.com" style="color:inherit">ChartRow</a>; S&amp;P 500 figures from <a href="https://snowball-analytics.com/tools/calculator/sp500/annual-returns" style="color:inherit">Snowball Analytics</a> (Robert Shiller’s monthly average prices). All retrieved December 2026. 2026 runs only to mid-December (S&amp;P 500: end of November). Index funds did not exist in the early S&amp;P 500 years. A purchase in the company’s first year is made at its first day’s closing price, not the IPO offer price. Taxes, fees and inflation are not included.</footer>
+</main>
+<script>
+// index returns. S&P 500: 1927 on (Shiller data, 2026 through November). Others follow the DIA and QQQ funds.
+const I={
+"S&P 500":[1927,[35.73,38.08,-4.24,-24.02,-41.72,-10.69,54.51,-2.81,47,35.57,-31.96,22.73,1.93,-9.7,-10.77,17.29,26.99,19.99,38.12,-9.11,4.41,6.82,16.34,27.69,26.82,17.92,.97,48.02,34.93,6.29,-9.67,37.79,13.9,-.45,30.08,-9.73,22.17,16.55,12.52,-8.35,20.93,15.19,-11.68,2.69,13.66,21.87,-16.87,-26.11,38.03,22.48,-6.35,7.78,18.1,30.18,-2.53,19.18,23.16,4.7,31.34,24.1,-.12,18.76,30.17,-2.37,22.07,15.5,9.96,.45,38.41,23.55,31.76,25.49,21.55,-5.75,-12.82,-20.19,22.25,12.8,7.06,14.25,6.3,-39.23,30.1,14.01,2.08,16.77,29.69,15.84,2.02,11.72,20.9,-1.84,26.14,18.5,28.26,-15,21.68,30.02,15.44,8.93]],
+"Dow Jones (DIA)":[1999,[27.6,-5.9,-5.1,-14.7,27.9,5,1.4,18.6,8.8,-32.2,22.3,14,8.1,9.7,29.6,9.7,.1,16.4,28.1,-3.7,25,9.6,20.8,-7,16,14.8,14.7,1]],
+"Nasdaq-100 (QQQ)":[2000,[-36.1,-33.3,-37.4,49.6,9.5,1.2,6.8,18.7,-41.9,53.8,19,2.5,16.9,36.6,19.2,9.4,7.1,32.7,-.1,39,48.6,27.4,-32.6,54.9,25.6,20.8,2.3]]
+};
+// yearly % returns, first entry = year the stock went public, last = 2026 so far
+const S={
+"Apple":[1980,[18.7,-35.1,35,-18.5,19.5,-24.4,84.2,107.4,-3.9,-11.6,23.5,32.3,6.9,-50.4,35.2,-17.3,-34.5,-37.1,211.8,151.2,-71.1,47.3,-34.6,49.1,201.4,123.3,18,133.5,-56.9,146.9,53.1,25.6,31.4,7.4,40.6,-3,12.5,48.5,-5.4,89,82.3,34.6,-26.4,49,30.7,9.1,21]],
+"Microsoft":[1986,[72.3,124.9,-1.8,63.4,73,121.8,15.1,-5.6,51.6,43.6,88.3,56.4,114.6,68.4,-62.8,52.7,-22,6.2,-2.4,-2.1,14.2,19.2,-45.4,56.8,-8.4,-7,2.9,42.1,27.6,22.7,15.1,40.7,20.8,57.6,42.5,52.5,-28,58.2,12.9,15.6,-12]],
+"Amazon":[1997,[156.4,966.6,42.2,-79.6,-30.5,74.6,178.6,-15.8,6.5,-16.3,134.8,-44.6,162.3,33.8,-3.8,44.9,59,-22.2,117.8,10.9,56,28.4,23,76.3,2.4,-49.6,80.9,44.4,5.2,8.7]],
+"Nvidia":[1999,[138.8,39.6,308.3,-82.8,101.5,1.6,55.2,102.4,37.9,-76.3,131.4,-17.6,-10,-11,33.5,27.4,67.1,227,82,-30.8,76.9,122.3,125.5,-50.3,239,171.2,38.9,-35.8]],
+"Google (Alphabet)":[2004,[92.1,115.2,11,50.2,-55.5,101.5,-4.2,8.7,9.5,58.4,-5.4,46.6,1.9,32.9,-0.8,28.2,30.9,65.3,-39.1,58.3,36,66,-15.9]],
+"Tesla":[2010,[11.5,7.2,18.6,344.1,47.8,7.9,-11,45.7,6.9,25.7,743.4,49.8,-65,101.7,62.5,11.4,-19.4]],
+"Meta (Facebook)":[2012,[-30.4,105.3,42.8,34.1,9.9,53.4,-25.7,56.6,33.1,23.1,-64.2,194.1,66,13.1,0]]
+};
+const $=id=>document.getElementById(id),co=$("co"),from=$("from"),to=$("to"),amt=$("amt"),go=$("go"),out=$("out");
+for(const[label,set]of[["Index funds",I],["Companies",S]]){const g=document.createElement("optgroup");g.label=label;for(const n in set)g.append(new Option(n,n));co.append(g)}
+const money=v=>v.toLocaleString("en-US",{style:"currency",currency:"USD"});
+function years(sel,a,pick){sel.length=0;for(let y=a;y<=2026;y++)sel.add(new Option(y==2026?"2026 (so far)":y,y));sel.value=pick}
+co.onchange=()=>{out.textContent="";const d=(I[co.value]||S[co.value]);for(const e of[from,to,amt,go])e.disabled=!d;if(!d){from.length=to.length=0;return}years(from,d[0],d[0]);years(to,d[0],2026)};
+from.onchange=()=>{out.textContent="";years(to,+from.value,Math.max(+to.value,+from.value))};
+to.onchange=amt.oninput=()=>out.textContent="";
+go.onclick=()=>{
+const x=+amt.value;if(!(x>0)){out.className="";out.textContent="Enter an amount greater than $0.";return}
+const[first,r]=(I[co.value]||S[co.value]),a=+from.value,b=+to.value;
+const v=r.slice(a-first,b-first+1).reduce((t,p)=>t*(1+p/100),x),gain=v-x;
+out.className=gain<0?"down":"up";
+out.innerHTML=`If you had bought ${money(x)} ${co.value in I?"in the "+co.value+" index":"of "+co.value+" stock"} in ${a}, it would be worth <strong>${money(v)}</strong> in ${b}.<small>${gain<0?"A loss of":"A gain of"} ${money(Math.abs(gain))}, or ${(v/x).toFixed(2)} times your money. Bought at the ${a==first&&!(co.value in I)?"first day of trading":"start of "+a}, valued at ${b==2026?(co.value=="S&P 500"?"the end of November 2026":"mid-December 2026"):"the end of "+b}.</small>`};
+</script>
+</body>
+</html>
