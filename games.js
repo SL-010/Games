@@ -57,5 +57,12 @@ const GAMES = [
     url: 'games/hindsight/',
     ready: true,
     color: '#c98a1a'
+  },
+  {
+    title: 'How Many',
+    blurb: 'See how many things fit inside other things!',
+    url: 'games/how-many/',
+    ready: true,
+    color: '#c98a1a'
   }
 ];
