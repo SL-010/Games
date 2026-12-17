@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Many</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#cfe9ff;--card:#fff;--ink:#14214a;--soft:#52608a;--pop:#ffd23f;--hot:#c92f68}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#101736;--card:#1c2756;--ink:#eef2ff;--soft:#aab6e0;--hot:#ff7aa8}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.45 Fredoka,system-ui,sans-serif}
+main{max-width:1040px;margin:auto;padding:24px 16px 48px}
+h1{font-size:clamp(3rem,13vw,5.5rem);line-height:1;margin:0;text-align:center}
+h2{font-size:1.25rem;margin:26px 0 10px}
+.sub{text-align:center;color:var(--soft);margin:6px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+button{font:inherit;color:var(--ink);background:var(--card);border:3px solid transparent;border-radius:16px;padding:10px 6px;cursor:pointer}
+button b{display:block;font-size:2rem;line-height:1.3}
+button[aria-pressed=true]{border-color:var(--ink);background:var(--pop);color:#14214a}
+button:focus-visible,input:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.panel{background:var(--card);border-radius:24px;padding:20px;margin-top:26px;text-align:center}
+input{width:100%;accent-color:var(--hot)}
+.go{background:var(--pop);color:#14214a;font-weight:700;padding:10px 22px;margin:6px}
+.big{font-size:clamp(1.8rem,7vw,3rem);font-weight:700;line-height:1.15;color:var(--hot);overflow-wrap:anywhere}
+.full{font-size:.9rem;color:var(--soft);overflow-wrap:anywhere}
+.pile{font-size:1.4rem;line-height:1.2;margin:10px 0;overflow-wrap:anywhere}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start;margin-top:20px}
+.side{position:sticky;top:8px;max-height:calc(100vh - 16px);overflow:auto}
+.side .panel{margin:0 0 12px}
+.sentence{font-size:1.5rem;font-weight:600;line-height:2.4}
+.slot{border:3px dashed var(--soft);min-width:110px;padding:2px 12px}
+.slot.full-slot{border-style:solid;background:var(--pop);color:#14214a}
+button:disabled{opacity:.3;cursor:default}
+@media (max-width:680px){.cols{grid-template-columns:1fr}.side{order:-1;position:static;max-height:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>How Many?</h1>
+<p class="sub">Pick something small, then something bigger, and guess how many fit inside.</p>
+<div class="cols">
+<div class="grid" id="pool"></div>
+<div class="side">
+<section class="panel"><div class="sentence" id="sentence"></div><p class="full" id="hint"></p></section>
+<section class="panel" id="panel" aria-live="polite"></section>
+</div>
+</div>
+<p class="sub" id="score"></p>
+<p class="sub">Estimates by volume, as if the small thing could squish to fill every gap. An atom here is a carbon atom and a molecule is table sugar. The galaxy is treated as a flat disc.</p>
+</main>
+<script>
+// [emoji, name, plural, volume in cubic metres]
+const T=[
+["⚛️","Atom","atoms",2.06e-29],
+["🧬","Molecule","sugar molecules",3.6e-28],
+["🦠","Bacterium","bacteria",1e-18],
+["🩸","Red blood cell","red blood cells",9e-17],
+["⏳","Grain of sand","grains of sand",6.5e-11],
+["🍚","Grain of rice","grains of rice",2e-8],
+["🔮","Marble","marbles",2.1e-6],
+["⛳","Golf ball","golf balls",4.07e-5],
+["🐈","Cat","cats",4.5e-3],
+["🍉","Watermelon","watermelons",7e-3],
+["🧍","Human","humans",.066],
+["🐘","Elephant","elephants",6],
+["🛻","Ram 4x4 truck","Ram trucks",20],
+["🚌","School bus","school buses",80],
+["🐋","Blue whale","blue whales",150],
+["🏊","Olympic pool","Olympic pools",2500],
+["🎈","Hot air balloon","hot air balloons",2800],
+["🚢","Giant cruise ship","giant cruise ships",8e5],
+["🔺","Pyramids of Giza","sets of pyramids",5e6],
+["🏔️","Mount Everest","Everests",1e12],
+["🏜️","Grand Canyon","Grand Canyons",4.17e12],
+["🌕","The Moon","Moons",2.19e19],
+["🔴","Mars","copies of Mars",1.63e20],
+["🌍","Earth","Earths",1.083e21],
+["💍","Saturn","Saturns",8.27e23],
+["🪐","Jupiter","Jupiters",1.43e24],
+["☀️","The Sun","Suns",1.41e27],
+["🌟","Betelgeuse","Betelgeuses",6e35],
+["🛰️","Solar system","solar systems",3.8e38],
+["🌌","Milky Way","galaxies",6.7e60],
+["🔭","Observable universe","observable universes",3.6e80]];
+const NAMES=["","thousand","million","billion","trillion","quadrillion","quintillion","sextillion","septillion","octillion","nonillion","decillion","undecillion","duodecillion","tredecillion","quattuordecillion","quindecillion","sexdecillion","septendecillion","octodecillion","novemdecillion","vigintillion","unvigintillion","duovigintillion","trevigintillion","quattuorvigintillion","quinvigintillion","sexvigintillion","septenvigintillion","octovigintillion","novemvigintillion","trigintillion","untrigintillion","duotrigintillion","trestrigintillion","quattuortrigintillion","quintrigintillion"];
+const $=id=>document.getElementById(id);
+let s=null,l=null,guess=30,shown=false,total=0,rounds=0;
+
+function words(n){
+  if(n<1000)return String(Math.floor(n));
+  let g=Math.floor(Math.log10(n)/3),v=+(n/1000**g).toPrecision(3);
+  if(v>=1000){g++;v/=1000}
+  return v+" "+NAMES[g];
+}
+function digits(n){
+  const [m,e]=n.toExponential(2).split("e");
+  if(+e<3)return String(Math.floor(n));
+  return (m.replace(".","")+"0".repeat(e-2)).replace(/\B(?=(\d{3})+$)/g,",");
+}
+const low=t=>t.replace(/^(Grain|Bacterium|Red|Marble|Golf|Cat|Watermelon|Human|Elephant|School|Blue|Hot|Giant|Atom|Molecule|Solar|Observable)/,m=>m.toLowerCase()).replace(/^The /,"the ");
+const inside=i=>{
+  const n=low(T[i][1]);
+  if(/^(Mars|Jupiter|Saturn|Betelgeuse|Earth|Mount)/.test(n))return n==="Earth"?"the Earth":n;
+  if(/^the /.test(n))return n;
+  if(/^(Pyramids|Grand|Milky|solar|observable)/.test(n))return "the "+n;
+  return (/^[aeiouAEIOU]/.test(n)?"an ":"a ")+n;
+};
+const many=i=>T[i][2];
+function pick(i){
+  if(s!==null&&l!==null){s=i;l=null}
+  else if(s===null)s=i;
+  else l=i;
+  shown=false;draw();
+  $("pool").children[i].focus({preventScroll:true});
+}
+function blank(i,which){
+  const b=document.createElement("button");
+  b.className="slot"+(i===null?"":" full-slot");
+  b.textContent=i===null?"____":T[i][0]+" "+(which?inside(i):many(i));
+  b.setAttribute("aria-label",i===null?"Empty blank":"Clear "+T[i][1]);
+  b.onclick=()=>{if(which)l=null;else s=null;shown=false;draw()};
+  return b;
+}
+function draw(){
+  const box=$("pool");box.innerHTML="";
+  T.forEach((t,i)=>{
+    const b=document.createElement("button");
+    b.innerHTML="<b>"+t[0]+"</b>"+t[1];
+    b.setAttribute("aria-pressed",i===s||i===l);
+    b.disabled=(s!==null&&l===null&&i<=s)||(s===null&&l!==null&&i>=l);
+    b.onclick=()=>pick(i);
+    box.appendChild(b);
+  });
+  $("sentence").replaceChildren("How many ",blank(s,0)," can fit inside ",blank(l,1),"?");
+  const p=$("panel");
+  p.hidden=s===null||l===null;
+  $("hint").textContent=p.hidden?(s===null?"Pick the thing you’re filling with.":"Now pick something bigger to fill."):"Tap a blank to clear it, or any item to start over.";
+  if(!p.hidden&&!shown){
+    p.innerHTML=`<label for="g">Your guess</label><div class="big" id="gv"></div><input id="g" type="range" min="0" max="110" value="${guess}"><button class="go" id="ok">Lock in guess</button><button class="go" id="skip">Just tell me</button>`;
+    const show=()=>$("gv").textContent=words(Number("1e"+guess));
+    $("g").oninput=e=>{guess=+e.target.value;show()};
+    show();
+    $("ok").onclick=()=>reveal(true);
+    $("skip").onclick=()=>reveal(false);
+  }
+}
+function reveal(scored){
+  shown=true;
+  const a=T[s],b=T[l],n=Math.floor(b[3]/a[3]);
+  let verdict="";
+  if(scored){
+    const off=Math.abs(Math.log10(n)-guess),pts=Math.max(0,Math.round(100-off*20));
+    total+=pts;rounds++;
+    verdict=`<h2>${off<.5?"Spot on!":off<2?"So close!":off<5?"Not bad.":"Way off!"} +${pts} points</h2><div>You guessed ${words(Number("1e"+guess))}.</div>`;
+    $("score").textContent="Score: "+total+" points over "+rounds+(rounds>1?" rounds":" round");
+  }
+  $("panel").innerHTML=`${verdict}<div class="pile">${a[0].repeat(Math.min(n,60))}${n>60?"…":""} → ${b[0]}</div><div>About</div><div class="big">${words(n)}</div><div>${many(s)} can fit inside ${inside(l)}</div><p class="full">${digits(n)}</p><button class="go" id="again">Surprise me</button>`;
+  $("again").onclick=()=>{
+    const x=Math.random()*T.length|0;
+    let y=Math.random()*(T.length-1)|0;
+    if(y>=x)y++;
+    s=Math.min(x,y);l=Math.max(x,y);
+    guess=30;shown=false;draw();
+  };
+}
+draw();
+</script>
+</body>
+</html>
